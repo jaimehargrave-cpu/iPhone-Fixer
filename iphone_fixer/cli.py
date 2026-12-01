@@ -29,6 +29,15 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument(
         "--udid", help="Show only the device with this ID"
     )
+
+    subparsers.add_parser(
+        "restore",
+        help="Show safe guidance for restoring an iPhone with Apple's tools",
+    )
+    subparsers.add_parser(
+        "downgrade",
+        help="Explain supported iOS downgrade options (does not modify the device)",
+    )
     return parser
 
 
@@ -41,6 +50,26 @@ def _not_detected_message() -> str:
         "trust prompt if shown. If it still will not power on or connect "
         "after these checks, consider a qualified repair technician."
     )
+
+
+def _firmware_guidance(command: str) -> int:
+    if command == "restore":
+        print("iPhone Fixer is read-only and will not restore or erase your phone.")
+        print("\nFor a supported restore, use Apple's Finder (Mac) or Apple Devices app (Windows):")
+        print("  1. Back up the iPhone first; a restore can erase its data.")
+        print("  2. Connect and unlock the phone, then trust the computer.")
+        print("  3. Select the device and use Apple's Restore option.")
+        print("  4. Follow Apple's prompts and keep the phone connected until complete.")
+        print("\nIf the phone is unavailable, use Apple's official recovery-mode guidance.")
+        print("Do not restore unless you understand the data-loss consequences.")
+        return 0
+
+    print("iPhone Fixer does not perform iOS downgrades or bypass Apple's signing checks.")
+    print("Apple only permits installation of firmware versions it currently signs;")
+    print("availability depends on the device and can change. Check Apple's official")
+    print("support options before proceeding. Unsigned-firmware downgrade methods")
+    print("may rely on exploits and can cause data loss or make a device unusable.")
+    return 0
 
 
 def _yes_no(value: Optional[str]) -> str:
@@ -82,6 +111,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not args.command:
         parser.print_help()
         return 0
+
+    if args.command in ("restore", "downgrade"):
+        return _firmware_guidance(args.command)
 
     try:
         if args.command == "list-devices":

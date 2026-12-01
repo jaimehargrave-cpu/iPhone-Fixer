@@ -46,6 +46,19 @@ small and product type remains authoritative.
 Serial numbers and device IDs are identifying data. Review reports before
 sharing; `--mask-serial` masks serials but leaves device IDs unchanged.
 
+## Restore and downgrade guidance
+
+```bash
+./bin/iphone-fixer restore
+./bin/iphone-fixer downgrade
+```
+
+These commands only print guidance; iPhone Fixer will not flash firmware or
+modify a device. For a supported restore, use Apple's Finder on Mac or Apple
+Devices app on Windows. Back up first: restoring may erase data. Downgrades are
+not performed by this project and are constrained by Apple's firmware signing;
+avoid unofficial methods that bypass signing or rely on exploits.
+
 ## Safety and scope
 
 This project is read-only. It does not restore or downgrade firmware, jailbreak,
@@ -62,6 +75,8 @@ Legacy iOS Kit's modifying/exploit features.
 ./bin/iphone-fixer info
 ./bin/iphone-fixer report
 ./bin/iphone-fixer doctor
+./bin/iphone-fixer restore
+./bin/iphone-fixer downgrade
 ```
 
 Watch mode refreshes text output every 3 seconds by default. JSON and CSV are
