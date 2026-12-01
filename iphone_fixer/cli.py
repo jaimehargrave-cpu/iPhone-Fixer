@@ -1,10 +1,9 @@
-"""Command-line interface for the read-only iPhone Fixer utility."""
+"""Command-line interface for the read-only iPhone Fixer dashboard."""
 
 import argparse
 import csv
 import datetime
 import json
-import os
 import sys
 import time
 from typing import Optional, Sequence
@@ -36,10 +35,7 @@ def _add_output_options(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--json", action="store_true", help="Output JSON")
     group.add_argument("--csv", action="store_true", help="Output CSV")
-    parser.add_argument(
-        "--mask-serial", action="store_true",
-        help="Mask all but the last four serial-number characters",
-    )
+    parser.add_argument("--mask-serial", action="store_true", help="Mask serial numbers")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,23 +51,13 @@ def build_parser() -> argparse.ArgumentParser:
     info_parser.add_argument("--udid", help="Device ID to query")
     _add_output_options(info_parser)
 
-    report_parser = subparsers.add_parser(
-        "report", help="Show information for all connected devices"
-    )
+    report_parser = subparsers.add_parser("report", help="Show information for all devices")
     report_parser.add_argument("--udid", help="Show only the device with this ID")
     _add_output_options(report_parser)
-    report_parser.add_argument(
-        "--watch", action="store_true", help="Refresh the text dashboard continuously"
-    )
-    report_parser.add_argument(
-        "--interval", type=float, default=3.0,
-        help="Seconds between refreshes in watch mode (default: 3)",
-    )
-    report_parser.add_argument(
-        "--low-battery", type=int, metavar="PERCENT",
-        help="Show a warning when battery is at or below this percentage",
-    )
-    subparsers.add_parser("doctor", help="Check local tools, USB detection, and device access")
+    report_parser.add_argument("--watch", action="store_true", help="Refresh continuously")
+    report_parser.add_argument("--interval", type=float, default=3.0, help="Refresh seconds")
+    report_parser.add_argument("--low-battery", type=int, metavar="PERCENT", help="Low-battery alert")
+    subparsers.add_parser("doctor", help="Check local tools, USB discovery, and device access")
     return parser
 
 
@@ -93,10 +79,14 @@ def _as_bool(value: Optional[str]) -> Optional[bool]:
     return None
 
 
-def _sim_connected(status: Optional[bool]) -> str:
-    if status is None:
-        return "Unknown / not exposed"
-    return "Yes" if status else "No"
+def _display(value: object) -> str:
+    if value is None or value == "":
+        return "Unavailable"
+    if value is True:
+        return "Yes"
+    if value is False:
+        return "No"
+    return str(value)
 
 
 def _report_data(udid: str, mask_serial: bool = False) -> dict:
@@ -142,14 +132,10 @@ def _storage_summary(data: dict) -> str:
     )
 
 
-def _display(value: object) -> str:
-    if value is None or value == "":
-        return "Unavailable"
-    if value is True:
-        return "Yes"
-    if value is False:
-        return "No"
-    return str(value)
+def _sim_label(value: Optional[bool]) -> str:
+    if value is None:
+        return "Unknown / not exposed"
+    return "Yes" if value else "No"
 
 
 def _render_text(devices: list, low_battery: Optional[int] = None) -> None:
@@ -162,17 +148,10 @@ def _render_text(devices: list, low_battery: Optional[int] = None) -> None:
         title = data.get("device_name") or data.get("model_name") or "iOS device"
         print("\n▸ {}  [{}]".format(title, data["device_id"]))
         rows = [
-            ("Model", "{} ({})".format(
-                _display(data.get("model_name")), _display(data.get("product_type"))
-            )),
-            ("iOS", "{} · build {}".format(
-                _display(data.get("ios_version")), _display(data.get("build"))
-            )),
+            ("Model", "{} ({})".format(_display(data.get("model_name")), _display(data.get("product_type")))),
+            ("iOS", "{} · build {}".format(_display(data.get("ios_version")), _display(data.get("build")))),
             ("Serial", _display(data.get("serial_number"))),
-            ("Hardware / CPU", "{} / {}".format(
-                _display(data.get("hardware_model")),
-                _display(data.get("cpu_architecture")),
-            )),
+            ("Hardware / CPU", "{} / {}".format(_display(data.get("hardware_model")), _display(data.get("cpu_architecture")))),
             ("RAM", "Not exposed by ideviceinfo"),
             ("Battery", "{}{} · charging {} · external power {}".format(
                 _display(data.get("battery_percent")),
@@ -181,14 +160,9 @@ def _render_text(devices: list, low_battery: Optional[int] = None) -> None:
                 _display(data.get("external_power")),
             )),
             ("Storage", _storage_summary(data)),
-            ("SIM connected?", _sim_connected(data.get("sim_connected"))),
-            ("SIM / carrier", "{} / {}".format(
-                _display(data.get("sim_status")), _display(data.get("carrier"))
-            )),
-            ("Cellular / Wi-Fi", "{} / {}".format(
-                _display(data.get("cellular_technology")),
-                _display(data.get("wifi_status")),
-            )),
+            ("SIM connected?", _sim_label(data.get("sim_connected"))),
+            ("SIM / carrier", "{} / {}".format(_display(data.get("sim_status")), _display(data.get("carrier")))),
+            ("Cellular / Wi-Fi", "{} / {}".format(_display(data.get("cellular_technology")), _display(data.get("wifi_status")))),
             ("Status", data.get("status", "Unknown")),
         ]
         for label, value in rows:
@@ -218,36 +192,38 @@ def _collect(devices: list, mask_serial: bool = False) -> tuple:
 
 def _doctor() -> int:
     print("IPHONE FIXER · DOCTOR\n")
-    checks = []
+    ok = True
     for tool in ("python3", "idevice_id", "ideviceinfo"):
-        try:
-            require_tool(tool) if tool != "python3" else None
-            available = tool == "python3" or True
-            checks.append((tool, available, "available"))
-        except DeviceError as exc:
-            checks.append((tool, False, str(exc)))
-    for name, ok, detail in checks:
-        print("[{}] {} — {}".format("OK" if ok else "MISSING", name, detail))
-
+        if tool == "python3":
+            import shutil
+            found = shutil.which(tool) is not None
+            detail = "available" if found else "python3 is not on PATH"
+        else:
+            try:
+                require_tool(tool)
+                found = True
+                detail = "available"
+            except DeviceError as exc:
+                found = False
+                detail = str(exc)
+        ok = ok and found
+        print("[{}] {} — {}".format("OK" if found else "MISSING", tool, detail))
     try:
         devices = connected_devices()
-        print("[{}] USB discovery — {} device(s) found".format(
-            "OK" if devices else "CHECK", len(devices)
-        ))
+        print("[{}] USB discovery — {} device(s) found".format("OK" if devices else "CHECK", len(devices)))
         for udid in devices:
             try:
                 info = device_info(udid)
-                print("[OK] {} — information readable ({})".format(
-                    udid, info.get("Device") or info.get("Product type") or "device"
-                ))
+                print("[OK] {} — readable ({})".format(udid, info.get("Device") or info.get("Product type") or "device"))
             except DeviceError as exc:
+                ok = False
                 print("[CHECK] {} — {}".format(udid, exc))
+        if not devices:
+            print("\nTip: unlock the phone, trust this computer, and check the USB cable.")
     except DeviceError as exc:
+        ok = False
         print("[FAIL] USB discovery — {}".format(exc))
-        return 1
-    if not devices:
-        print("\nTip: unlock the phone, trust this computer, and check the USB cable.")
-    return 0
+    return 0 if ok else 1
 
 
 def _report_once(args: argparse.Namespace) -> int:
@@ -264,7 +240,6 @@ def _report_once(args: argparse.Namespace) -> int:
         else:
             print("No iOS devices detected. Unlock and trust the device, then try again.")
         return 2
-
     results, failed = _collect(devices, mask_serial=args.mask_serial)
     if args.json:
         print(json.dumps(results, indent=2, ensure_ascii=False))
@@ -317,7 +292,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 return _report_once(args)
             while True:
                 if sys.stdout.isatty():
-                    # ANSI clear-screen; output remains plain when redirected.
                     print("\033[2J\033[H", end="")
                 print("Updated: {}\n".format(
                     datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
