@@ -34,6 +34,7 @@ def run_command(args: List[str]) -> subprocess.CompletedProcess:
 
 
 def connected_devices() -> List[str]:
+    """Return USB-connected iOS device identifiers."""
     require_tool("idevice_id")
     result = run_command(["idevice_id", "-l"])
     if result.returncode != 0:
@@ -43,6 +44,7 @@ def connected_devices() -> List[str]:
 
 
 def read_value(udid: str, key: str, domain: Optional[str] = None) -> Optional[str]:
+    """Read one device value, returning None when unavailable."""
     command = ["ideviceinfo", "-u", udid]
     if domain:
         command.extend(["-q", domain])
@@ -54,53 +56,14 @@ def read_value(udid: str, key: str, domain: Optional[str] = None) -> Optional[st
     return value or None
 
 
-def _first_value(udid: str, keys: List[str], domain: Optional[str] = None) -> Optional[str]:
-    for key in keys:
-        value = read_value(udid, key, domain)
-        if value:
-            return value
-    return None
-
-
-def _sim_connected(status: Optional[str]) -> Optional[bool]:
-    if not status:
-        return None
-    normalized = status.strip().lower()
-    if any(token in normalized for token in ("no sim", "nosim", "absent", "not inserted", "pinrequired", "locked")):
-        return False
-    if any(token in normalized for token in ("ready", "available", "inserted")):
-        return True
-    return None
-
-
-def device_info(udid: str) -> Dict[str, Optional[object]]:
-    """Read supported iOS fields. Unsupported fields remain None."""
+def device_info(udid: str) -> Dict[str, Optional[str]]:
+    """Read basic and battery information; unsupported fields are None."""
     require_tool("ideviceinfo")
-    sim_status = _first_value(
-        udid, ["SIMStatus", "kCTSIMSupportSIMStatus"], "com.apple.commcenter"
-    )
     info = {
         "Device": read_value(udid, "DeviceName"),
-        "Device class": _first_value(udid, ["ProductName", "DeviceClass"]),
         "Product type": read_value(udid, "ProductType"),
         "iOS version": read_value(udid, "ProductVersion"),
         "Build": read_value(udid, "BuildVersion"),
-        "Serial number": read_value(udid, "SerialNumber"),
-        "Hardware model": read_value(udid, "HardwareModel"),
-        "CPU architecture": read_value(udid, "CPUArchitecture"),
-        "SIM status": sim_status,
-        "SIM connected": _sim_connected(sim_status),
-        "Carrier": _first_value(
-            udid,
-            ["CarrierName", "OperatorName", "CarrierBundleInfoString"],
-            "com.apple.commcenter",
-        ),
-        "Cellular technology": _first_value(
-            udid, ["CurrentRadioAccessTechnology"], "com.apple.commcenter"
-        ),
-        "Wi-Fi status": _first_value(
-            udid, ["WiFiEnabled", "WiFiPower"], "com.apple.mobile.wifi"
-        ),
         "Battery level": read_value(
             udid, "BatteryCurrentCapacity", "com.apple.mobile.battery"
         ),
@@ -110,18 +73,12 @@ def device_info(udid: str) -> Dict[str, Optional[object]]:
         "External power": read_value(
             udid, "ExternalConnected", "com.apple.mobile.battery"
         ),
-        "Total storage bytes": read_value(
-            udid, "TotalDataCapacity", "com.apple.disk_usage"
-        ),
-        "Available storage bytes": read_value(
-            udid, "TotalDataAvailable", "com.apple.disk_usage"
-        ),
-        "RAM bytes": None,
     }
     if not any(info[key] for key in ("Device", "Product type", "iOS version", "Build")):
         raise DeviceError(
-            "Could not read device information. Unlock the device and accept "
-            "the Trust This Computer prompt, then try again."
+            "The device was detected but its information could not be read. "
+            "This does not prove hardware failure. Unlock it, accept the Trust "
+            "This Computer prompt, check the cable/USB port, and try again."
         )
     return info
 
@@ -130,13 +87,25 @@ def select_device(requested_udid: Optional[str] = None) -> str:
     devices = connected_devices()
     if requested_udid:
         if requested_udid not in devices:
-            raise DeviceError("Device not found: {}".format(requested_udid))
+            raise DeviceError(
+                "DEVICE NOT DETECTED: {} is not currently visible over USB. "
+                "That does not mean the phone is dead. It may simply need a "
+                "charge. Plug it into power, wait a while, then check that it "
+                "is on and unlocked; also try another cable/USB port and "
+                "accept the trust prompt if shown.".format(requested_udid)
+            )
         return requested_udid
     if not devices:
         raise DeviceError(
-            "No iOS devices detected. Check the USB connection, unlock the "
-            "device, and accept the trust prompt if shown."
+            "DEVICE NOT DETECTED: no iOS device is currently visible over USB. "
+            "This does not mean the phone is dead—it may just need a charge. "
+            "Plug it into power and wait a while, then check that it is on and "
+            "unlocked, reconnect the cable, try another USB port, and accept "
+            "the trust prompt if shown. If it still will not power on or "
+            "connect after these checks, consider a qualified repair technician."
         )
     if len(devices) > 1:
-        raise DeviceError("Multiple devices are connected. Select one with --udid.")
+        raise DeviceError(
+            "Multiple devices are connected. Select one with --udid."
+        )
     return devices[0]
