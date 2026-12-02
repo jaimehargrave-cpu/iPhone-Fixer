@@ -4,7 +4,13 @@ import argparse
 import sys
 from typing import Optional, Sequence
 
-from device import DeviceError, connected_devices, device_info, select_device
+from device import (
+    DeviceError,
+    connected_devices,
+    device_info,
+    require_tool,
+    select_device,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -13,6 +19,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Read-only detection and basic information for iOS devices.",
     )
     subparsers = parser.add_subparsers(dest="command")
+    subparsers.add_parser("menu", help="Open the interactive device toolkit")
     subparsers.add_parser("list-devices", help="List connected device IDs")
     subparsers.add_parser("status", help="Show the number of connected devices")
 
@@ -108,12 +115,83 @@ def print_info(udid: str, include_udid: bool = False) -> None:
     print("Status:       Connected")
 
 
+def _menu_device_info() -> None:
+    devices = connected_devices()
+    if not devices:
+        print(_not_detected_message())
+        return
+
+    print("Connected devices:")
+    for index, udid in enumerate(devices, 1):
+        print("  {}. {}".format(index, udid))
+    selection = input("Choose a device number (or 0 to cancel): ").strip()
+    if selection == "0":
+        return
+    if not selection.isdigit() or not 1 <= int(selection) <= len(devices):
+        print("That selection is not in the list.")
+        return
+    print_info(select_device(devices[int(selection) - 1]))
+
+
+def interactive_menu() -> int:
+    """Offer a small interactive front end to the existing read-only tools."""
+    while True:
+        print("\n========================================")
+        print("          iPhone Fixer Toolkit")
+        print("========================================")
+        print("  1. Scan and list connected devices")
+        print("  2. Show details for one device")
+        print("  3. Create a report for all devices")
+        print("  4. Check libimobiledevice setup")
+        print("  5. Show Apple's restore guidance")
+        print("  6. Exit")
+        try:
+            choice = input("\nSelect an option: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye.")
+            return 0
+
+        try:
+            if choice == "1":
+                devices = connected_devices()
+                if devices:
+                    print("Connected iOS devices: {}".format(len(devices)))
+                    for udid in devices:
+                        print("  {}".format(udid))
+                else:
+                    print(_not_detected_message())
+            elif choice == "2":
+                _menu_device_info()
+            elif choice == "3":
+                devices = connected_devices()
+                if not devices:
+                    print(_not_detected_message())
+                else:
+                    for index, udid in enumerate(devices):
+                        if index:
+                            print()
+                        print_info(udid, include_udid=True)
+            elif choice == "4":
+                require_tool("idevice_id")
+                require_tool("ideviceinfo")
+                print("PASS: idevice_id and ideviceinfo are available.")
+                print("Connected devices: {}".format(len(connected_devices())))
+            elif choice == "5":
+                _firmware_guidance("restore")
+            elif choice == "6":
+                print("Goodbye.")
+                return 0
+            else:
+                print("Choose a number from 1 to 6.")
+        except DeviceError as exc:
+            print("Error: {}".format(exc), file=sys.stderr)
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if not args.command:
-        parser.print_help()
-        return 0
+    if not args.command or args.command == "menu":
+        return interactive_menu()
 
     if args.command in ("restore", "downgrade"):
         return _firmware_guidance(args.command)
