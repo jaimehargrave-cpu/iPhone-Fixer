@@ -59,6 +59,12 @@ Devices app on Windows. Back up first: restoring may erase data. Downgrades are
 not performed by this project and are constrained by Apple's firmware signing;
 avoid unofficial methods that bypass signing or rely on exploits.
 
+## Device-not-detected humor
+
+If no iOS device is visible over USB, the CLI may say that it is unclear whether
+it is a bootleg or an Android in disguise. This is only playful uncertainty and
+must not be interpreted as a real hardware or device-type diagnosis.
+
 ## Safety and scope
 
 This project is read-only. It does not restore or downgrade firmware, jailbreak,

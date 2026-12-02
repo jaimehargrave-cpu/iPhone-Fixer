@@ -45,6 +45,7 @@ def _not_detected_message() -> str:
     return (
         "DEVICE NOT DETECTED: no iOS device is currently visible over USB. "
         "This does not mean the phone is dead—it may just need a charge. "
+        "Maybe it's a bootleg or maybe an Android in disguise? I don't know! "
         "Plug it into power and wait a while, then check that it is on and "
         "unlocked, reconnect the cable, try another USB port, and accept the "
         "trust prompt if shown. If it still will not power on or connect "
@@ -144,9 +145,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     raise DeviceError(
                         "DEVICE NOT DETECTED: {} is not currently visible over USB. "
                         "It may simply need a charge; plug it into power and wait "
-                        "a while. Then check power, unlock, cable/USB port, and "
-                        "trust prompt. Detection failure alone cannot diagnose a "
-                        "dead phone or prove repair is needed.".format(args.udid)
+                        "a while. Maybe it's a bootleg or maybe an Android in "
+                        "disguise? I don't know! Check power, unlock, cable/USB "
+                        "port, and trust prompt. Detection failure alone cannot "
+                        "diagnose a dead phone or prove repair is needed.".format(args.udid)
                     )
                 devices = [args.udid]
             if not devices:

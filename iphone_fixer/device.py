@@ -90,8 +90,9 @@ def select_device(requested_udid: Optional[str] = None) -> str:
             raise DeviceError(
                 "DEVICE NOT DETECTED: {} is not currently visible over USB. "
                 "That does not mean the phone is dead. It may simply need a "
-                "charge. Plug it into power, wait a while, then check that it "
-                "is on and unlocked; also try another cable/USB port and "
+                "charge. Maybe it's a bootleg or maybe an Android in disguise? "
+                "I don't know! Plug it into power, wait a while, then check that "
+                "it is on and unlocked; also try another cable/USB port and "
                 "accept the trust prompt if shown.".format(requested_udid)
             )
         return requested_udid
@@ -99,6 +100,7 @@ def select_device(requested_udid: Optional[str] = None) -> str:
         raise DeviceError(
             "DEVICE NOT DETECTED: no iOS device is currently visible over USB. "
             "This does not mean the phone is dead—it may just need a charge. "
+            "Maybe it's a bootleg or maybe an Android in disguise? I don't know! "
             "Plug it into power and wait a while, then check that it is on and "
             "unlocked, reconnect the cable, try another USB port, and accept "
             "the trust prompt if shown. If it still will not power on or "
