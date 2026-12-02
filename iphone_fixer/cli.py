@@ -133,6 +133,70 @@ def _menu_device_info() -> None:
     print_info(select_device(devices[int(selection) - 1]))
 
 
+def _choose_iphone_generation() -> Optional[str]:
+    print("Choose the closest iPhone button layout:")
+    print("  1. iPhone 8 or later (including SE 2nd/3rd generation)")
+    print("  2. iPhone 7 or 7 Plus")
+    print("  3. iPhone 6s or earlier (including SE 1st generation)")
+    print("  0. Back")
+    choice = input("Select a model group: ").strip()
+    return {"1": "modern", "2": "iphone7", "3": "home", "0": None}.get(choice, "invalid")
+
+
+def _button_helper(kind: str) -> None:
+    """Print manual button guidance; never sends commands to the device."""
+    generation = _choose_iphone_generation()
+    if generation is None:
+        return
+    if generation == "invalid":
+        print("Choose 0, 1, 2, or 3.")
+        return
+
+    if kind == "restart":
+        print("\nForce-restart button sequence (this does not erase data):")
+        if generation == "modern":
+            print("  1. Quickly press and release Volume Up.")
+            print("  2. Quickly press and release Volume Down.")
+            print("  3. Hold the Side button until the Apple logo appears.")
+        elif generation == "iphone7":
+            print("  Hold the Side button and Volume Down together until the Apple logo appears.")
+        else:
+            print("  Hold the Home button and the Top/Side button together until the Apple logo appears.")
+        print("Keep holding through a black screen; release when the Apple logo appears.")
+        return
+
+    if kind == "recovery":
+        print("\nRecovery mode steps:")
+        print("  Connect the iPhone to a Mac or PC and open Finder or Apple Devices/iTunes.")
+        if generation == "modern":
+            print("  Quickly press Volume Up, quickly press Volume Down, then hold Side.")
+        elif generation == "iphone7":
+            print("  Hold Side and Volume Down together.")
+        else:
+            print("  Hold Home and the Top/Side button together.")
+        print("  Keep holding until the connect-to-computer screen appears.")
+        print("Choose Update when offered to try reinstalling iOS without erasing data.")
+        print("Restore can erase the device; back up first and read Apple's prompts carefully.")
+        return
+
+    print("\nDFU mode is an advanced restore state; entering it alone does not erase data,")
+    print("but restoring from it can erase the iPhone. Use only Apple's Finder/Apple Devices.")
+    print("Connect the iPhone to a Mac or PC first. The screen should remain black in DFU.")
+    if generation == "modern":
+        print("  1. Quickly press Volume Up, then quickly press Volume Down.")
+        print("  2. Hold Side until the screen goes black.")
+        print("  3. Hold Side + Volume Down for about 5 seconds.")
+        print("  4. Release Side; keep holding Volume Down for about 10 seconds.")
+    elif generation == "iphone7":
+        print("  1. Hold Side + Volume Down for about 8 seconds.")
+        print("  2. Release Side; keep holding Volume Down for about 10 seconds.")
+    else:
+        print("  1. Hold Home + Top/Side for about 8 seconds.")
+        print("  2. Release Top/Side; keep holding Home for about 10 seconds.")
+    print("If the Apple logo or recovery screen appears, it did not enter DFU; force-restart to exit.")
+    print("Button timing can vary. For iPads or uncertain models, use Apple's model-specific instructions.")
+
+
 def interactive_menu() -> int:
     """Offer a small interactive front end to the existing read-only tools."""
     while True:
@@ -144,7 +208,10 @@ def interactive_menu() -> int:
         print("  3. Create a report for all devices")
         print("  4. Check libimobiledevice setup")
         print("  5. Show Apple's restore guidance")
-        print("  6. Exit")
+        print("  6. Force-restart button helper")
+        print("  7. Recovery-mode helper")
+        print("  8. DFU-mode helper")
+        print("  9. Exit")
         try:
             choice = input("\nSelect an option: ").strip()
         except (EOFError, KeyboardInterrupt):
@@ -179,12 +246,20 @@ def interactive_menu() -> int:
             elif choice == "5":
                 _firmware_guidance("restore")
             elif choice == "6":
+                _button_helper("restart")
+            elif choice == "7":
+                _button_helper("recovery")
+            elif choice == "8":
+                _button_helper("dfu")
+            elif choice == "9":
                 print("Goodbye.")
                 return 0
             else:
-                print("Choose a number from 1 to 6.")
+                print("Choose a number from 1 to 9.")
         except DeviceError as exc:
             print("Error: {}".format(exc), file=sys.stderr)
+        except (EOFError, KeyboardInterrupt):
+            print("\nReturning to the main menu.")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
